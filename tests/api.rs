@@ -113,7 +113,12 @@ fn r01_go_strings_reversee_and_negative_case() {
     let f = &report.findings[0];
     assert_eq!(f.rule, RuleId::R01NonExistentSymbol);
     assert_eq!(f.symbol, "strings.Reversee");
-    assert!(f.suggestion.as_deref().unwrap_or("").contains("strings.Reverse"));
+    assert!(
+        f.suggestion
+            .as_deref()
+            .unwrap_or("")
+            .contains("strings.Reverse")
+    );
     assert_eq!(f.distance, Some(1));
 
     let clean = analyze_paths(&CheckConfig {
@@ -142,9 +147,12 @@ fn r01_rust_vec_push_all_and_stdlib_zero_false_positives() {
     })
     .expect("r01 rust positive");
     assert_eq!(report.exit_code(), 1);
-    assert!(report.findings.iter().any(|f| {
-        f.rule == RuleId::R01NonExistentSymbol && f.symbol == "Vec::push_all"
-    }));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|f| { f.rule == RuleId::R01NonExistentSymbol && f.symbol == "Vec::push_all" })
+    );
 
     let clean = analyze_paths(&CheckConfig {
         paths: vec![stdlib_ok],
@@ -286,9 +294,12 @@ fn r06_undeclared_dependency_positive_and_negative() {
     })
     .expect("r06 positive");
     assert_eq!(report.exit_code(), 1);
-    assert!(report.findings.iter().any(|f| {
-        f.rule == RuleId::R06UndeclaredDependency && f.symbol == "serde_yaml::X"
-    }));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|f| { f.rule == RuleId::R06UndeclaredDependency && f.symbol == "serde_yaml::X" })
+    );
 
     let clean = analyze_paths(&CheckConfig {
         paths: vec![neg],
@@ -297,7 +308,12 @@ fn r06_undeclared_dependency_positive_and_negative() {
         format: OutputFormat::Json,
     })
     .expect("r06 negative");
-    assert!(!clean.findings.iter().any(|f| f.rule == RuleId::R06UndeclaredDependency));
+    assert!(
+        !clean
+            .findings
+            .iter()
+            .any(|f| f.rule == RuleId::R06UndeclaredDependency)
+    );
 }
 
 #[test]
@@ -419,7 +435,12 @@ fn error_codes_and_manifest_variants() {
         format: OutputFormat::Markdown,
     })
     .expect("go r06");
-    assert!(rep_go.findings.iter().any(|f| f.rule == RuleId::R06UndeclaredDependency));
+    assert!(
+        rep_go
+            .findings
+            .iter()
+            .any(|f| f.rule == RuleId::R06UndeclaredDependency)
+    );
 
     let rep_java = analyze_paths(&CheckConfig {
         paths: vec![java_r06],
@@ -428,7 +449,12 @@ fn error_codes_and_manifest_variants() {
         format: OutputFormat::Markdown,
     })
     .expect("java r06");
-    assert!(rep_java.findings.iter().any(|f| f.rule == RuleId::R06UndeclaredDependency));
+    assert!(
+        rep_java
+            .findings
+            .iter()
+            .any(|f| f.rule == RuleId::R06UndeclaredDependency)
+    );
 
     let built = build_index(&ws.root, Language::Auto, false).expect("build workspace index");
     let out_idx = ws.root.join("ws_idx.json");

@@ -29,9 +29,7 @@ fn execute_cli<W: Write>(args: &[String], stdout: &mut W) -> Result<u8, Error> {
     };
 
     let Some(subcmd) = slice.first().map(String::as_str) else {
-        return Err(Error::usage(
-            "missing command; expected `check` or `index`",
-        ));
+        return Err(Error::usage("missing command; expected `check` or `index`"));
     };
 
     match subcmd {
@@ -144,7 +142,9 @@ fn run_index_cmd<W: Write>(args: &[String], stdout: &mut W) -> Result<u8, Error>
             }
             positional => {
                 if dir.is_some() {
-                    return Err(Error::usage("only one directory argument is allowed for `index`"));
+                    return Err(Error::usage(
+                        "only one directory argument is allowed for `index`",
+                    ));
                 }
                 dir = Some(PathBuf::from(positional));
                 i += 1;

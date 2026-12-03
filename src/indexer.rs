@@ -67,7 +67,7 @@ fn collect_files_inner(path: &Path, depth: usize, out: &mut Vec<PathBuf>) -> Res
 /// or [`Error::Io`] if reading fails.
 pub fn read_bounded_file(path: &Path) -> Result<String, Error> {
     let meta = fs::metadata(path).map_err(|e| Error::io(&e.to_string()))?;
-    let len = usize::try_from(meta.len()).unwrap_or( usize::MAX);
+    let len = usize::try_from(meta.len()).unwrap_or(usize::MAX);
     if len > MAX_FILE_BYTES {
         return Err(Error::InputTooLarge {
             path: normalize_path(path),
@@ -374,7 +374,15 @@ fn index_go_source(content: &str, file: &str, from_deps: bool, index: &mut Symbo
             continue;
         }
         if let Some(rest) = trimmed.strip_prefix("func ") {
-            parse_go_func(rest, &pkg_name, file, line_no, pending_deprecated, from_deps, index);
+            parse_go_func(
+                rest,
+                &pkg_name,
+                file,
+                line_no,
+                pending_deprecated,
+                from_deps,
+                index,
+            );
             pending_deprecated = false;
         } else if !trimmed.is_empty() {
             pending_deprecated = false;
@@ -670,13 +678,16 @@ fn parse_java_type_decl(trimmed: &str) -> Option<String> {
     None
 }
 
-fn parse_java_method_decl(trimmed: &str, current_class: &str) -> Option<(Visibility, String, usize)> {
+fn parse_java_method_decl(
+    trimmed: &str,
+    current_class: &str,
+) -> Option<(Visibility, String, usize)> {
     if trimmed.starts_with("if ")
         || trimmed.starts_with("for ")
         || trimmed.starts_with("while ")
         || trimmed.starts_with("switch ")
         || trimmed.starts_with("return ")
-        || trimmed.contains('=' )
+        || trimmed.contains('=')
     {
         return None;
     }

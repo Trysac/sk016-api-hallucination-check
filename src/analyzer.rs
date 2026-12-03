@@ -102,10 +102,7 @@ pub fn analyze_paths(config: &CheckConfig) -> Result<CheckReport, Error> {
     });
     findings.dedup();
 
-    Ok(CheckReport {
-        findings,
-        ok_count,
-    })
+    Ok(CheckReport { findings, ok_count })
 }
 
 #[derive(Debug, Clone)]
@@ -187,12 +184,8 @@ fn check_imports(
                                 severity: RuleId::R06UndeclaredDependency.severity(),
                                 status: ReferenceStatus::Error,
                                 symbol: pkg.to_string(),
-                                message: format!(
-                                    "import `{pkg}` is not declared in go.mod"
-                                ),
-                                suggestion: Some(format!(
-                                    "add `require {pkg}` to go.mod"
-                                )),
+                                message: format!("import `{pkg}` is not declared in go.mod"),
+                                suggestion: Some(format!("add `require {pkg}` to go.mod")),
                                 distance: None,
                             });
                         }
@@ -217,9 +210,7 @@ fn check_imports(
                             severity: RuleId::R06UndeclaredDependency.severity(),
                             status: ReferenceStatus::Error,
                             symbol: pkg.to_string(),
-                            message: format!(
-                                "import `{pkg}` is not declared in pom.xml"
-                            ),
+                            message: format!("import `{pkg}` is not declared in pom.xml"),
                             suggestion: Some(format!(
                                 "declare the dependency providing `{pkg}` in pom.xml"
                             )),
@@ -369,10 +360,7 @@ fn extract_line_calls(
             if let Some((raw_ns, sep, name)) = parse_qualified_callee(before, lang) {
                 if !is_keyword(&name) && !is_keyword(&raw_ns) {
                     if let Some((arity, next_pos)) = parse_call_args(&line[i + 1..]) {
-                        let resolved_ns = var_types
-                            .get(&raw_ns)
-                            .cloned()
-                            .unwrap_or(raw_ns);
+                        let resolved_ns = var_types.get(&raw_ns).cloned().unwrap_or(raw_ns);
                         sites.push(CallSite {
                             line: line_no,
                             namespace: resolved_ns,
@@ -404,7 +392,9 @@ fn parse_qualified_callee(before: &str, lang: Language) -> Option<(String, &'sta
     let name = trimmed[split_name..].to_string();
     let prefix = &trimmed[..split_name];
 
-    if lang == Language::Rust && let Some(before_colons) = prefix.strip_suffix("::") {
+    if lang == Language::Rust
+        && let Some(before_colons) = prefix.strip_suffix("::")
+    {
         let ns = extract_trailing_ident(before_colons)?;
         return Some((ns, "::", name));
     }
@@ -625,14 +615,14 @@ fn verify_call_site(
     let closest = find_closest_in_namespace(&call.namespace, &call.name, index);
     let (suggestion, distance) = match closest {
         Some((cand, dist)) => (
-            Some(format!("did you mean `{}{}{cand}`?", call.namespace, call.separator)),
+            Some(format!(
+                "did you mean `{}{}{cand}`?",
+                call.namespace, call.separator
+            )),
             Some(dist),
         ),
         None => (
-            Some(format!(
-                "check available symbols in `{}`",
-                call.namespace
-            )),
+            Some(format!("check available symbols in `{}`", call.namespace)),
             None,
         ),
     };
@@ -678,7 +668,10 @@ fn find_closest_in_namespace(
         if ns != namespace {
             continue;
         }
-        if defs.iter().all(|d: &SymbolDef| d.visibility == Visibility::Private) {
+        if defs
+            .iter()
+            .all(|d: &SymbolDef| d.visibility == Visibility::Private)
+        {
             continue;
         }
         let dist = levenshtein(target_name, name);
