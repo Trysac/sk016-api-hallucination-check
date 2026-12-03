@@ -1,24 +1,7 @@
-# Security notes
+# Security & Threat Model
 
-## Threat model
+`api-hallucination-check` is a defensive static analysis tool designed to run on untrusted or agent-generated source files:
 
-`trysac-api-hallucination-check` is a pure library without I/O. The main risks are:
-
-- **Supply chain**: a compromised dependency or CI action. Mitigation: standard library only,
-  `Cargo.lock` with crates.io checksums and `--locked` builds, `cargo-audit` (RustSec) and
-  OSV-Scanner in the gates, Dependabot weekly updates, actions pinned by commit SHA, minimal
-  workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Insecure code**: memory unsafety, disabled TLS verification, command injection. Mitigation:
-  `unsafe_code = "forbid"` in `Cargo.toml`, clippy with `-D warnings`, and the factory's Semgrep
-  rules (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and return
-  explicit errors; never panic on input; never spawn a shell with untrusted data.
-
-## Publishing
-
-Releases are git tags; publishing to crates.io needs a registry token, which is never stored in the
-repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+- **No code execution:** Analyzed Go, Rust, and Java files are read strictly as text; no compiler, build script, plugin, or macro is executed.
+- **No network or environment access:** Neither the Rust CLI nor the POSIX `sh` skill scripts perform network requests or read environment variables.
+- **Resource bounds:** Every file read is capped at `MAX_FILE_BYTES` (2 MiB), directory traversal is capped at `MAX_DIR_DEPTH` (32), and in-memory index entries are capped at `MAX_INDEX_ENTRIES` (50,000).

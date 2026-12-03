@@ -1,42 +1,42 @@
 # api-hallucination-check
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Trysac/sk016-api-hallucination-check/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/sk016-api-hallucination-check/actions/workflows/ci.yml)
-
-Verify that APIs used in changed Go, Rust or Java code exist with the same signature in the project and its local dependency sources, offline. Use before trusting generated calls to libraries
-
-## Problem
-
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+Offline CLI and agent skill to verify that APIs called in Go, Rust, or Java exist with matching signatures in local project and dependency sources.
 
 ## Install
 
 ```sh
-cargo add trysac-api-hallucination-check --git https://github.com/Trysac/sk016-api-hallucination-check
+cargo install --path .
 ```
-
-Requires Rust 1.88 or newer. No dependencies outside the standard library.
 
 ## Usage
 
-```rust
-use api_hallucination_check::{Error, normalize};
+Run from the CLI:
 
-// normalize trims surrounding whitespace and lower-cases the text.
-assert_eq!(normalize("  Hello World ").as_deref(), Ok("hello world"));
+```text
+$ apicheck check src/ --lang go --deps vendor/ --format md
+# API Hallucination Check Report
 
-// Blank input is rejected explicitly instead of returning an empty string.
-assert_eq!(api_hallucination_check::normalize("   "), Err(Error::Blank));
+- Verified OK references: 0
+- Total findings: 1
+
+| File | Line | Rule | Severity | Status | Symbol | Message | Suggestion |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `src/main.go` | 4 | `SK016-R01` | error | error | `strings.Reversee` | symbol `Reversee` does not exist in `strings` | did you mean `strings.Reverse`? |
 ```
 
-## Documentation
+Or call the library from Rust:
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+```rust
+use api_hallucination_check::levenshtein;
 
-## License
+let distance = levenshtein("Reversee", "Reverse");
+assert_eq!(distance, 1);
+```
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | No error findings (`ok`, `SK016-R05` warning, or `SK016-R07` unresolved info) |
+| `1` | One or more error findings (`SK016-R01`, `SK016-R02`, `SK016-R03`, `SK016-R04`, `SK016-R06`) |
+| `2` | CLI usage error or unreadable input |

@@ -1,31 +1,8 @@
 # Architecture
 
-## Purpose
+`api-hallucination-check` is structured as a deterministic, offline-only static verification pipeline in Rust with zero external runtime dependencies:
 
-`trysac-api-hallucination-check` is a small, dependency-free Rust library: Verify that APIs used in changed Go, Rust or Java code exist with the same signature in the project and its local dependency sources, offline. Use before trusting generated calls to libraries
-
-## Shape
-
-```text
-caller code --> crate api_hallucination_check (src/lib.rs)
-                    |
-                    +-- pure functions, no I/O, no global mutable state
-                    +-- private modules under src/ (optional)
-```
-
-- **Public API**: every `pub` item reachable from `src/lib.rs`. Private modules and `pub(crate)` items
-  may change without a major version.
-- **Errors**: invalid input returns `Err` with the crate's `Error` enum (`#[non_exhaustive]`, so new
-  variants are not breaking). The library never panics on input, prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept a trait (`std::io::Read` or a small custom
-  one) instead of opening resources, and record the choice in an ADR.
-- **Safety**: `unsafe` code is forbidden by the crate's lints.
-
-## Quality contract
-
-`scripts/check` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
-
-## Decisions
-
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+1. **`src/model.rs`**: Defines domain types (`Language`, `RuleId`, `Severity`, `SymbolDef`, `SymbolIndex`, `DeclaredDeps`, `Finding`, `CheckReport`, and `Error`) and enforces input bounds (`MAX_FILE_BYTES`, `MAX_DIR_DEPTH`, `MAX_INDEX_ENTRIES`).
+2. **`src/indexer.rs`**: Traverses project and `--deps` directories in lexicographical order, parses manifests (`go.mod`, `Cargo.toml`, `pom.xml`), and indexes Go, Rust, and Java symbol signatures along with visibility and deprecation markers.
+3. **`src/analyzer.rs`**: Extracts imports and qualified function/method calls, infers local receiver types, checks `SK016-R01` through `SK016-R07`, and computes Levenshtein edit distance suggestions.
+4. **`src/cli.rs`**: Implements the `check` and `index` subcommands and renders byte-identical JSON and Markdown reports.
