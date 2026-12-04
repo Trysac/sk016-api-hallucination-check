@@ -128,7 +128,7 @@ fn r01_go_strings_reversee_and_negative_case() {
         format: OutputFormat::Json,
     })
     .expect("r01 go negative");
-    assert!(clean.findings.is_empty());
+    assert_eq!(clean.findings.len(), 0);
     assert_eq!(clean.exit_code(), 0);
 }
 
@@ -190,7 +190,7 @@ fn r02_arg_count_mismatch_positive_and_negative() {
         format: OutputFormat::Json,
     })
     .expect("r02 negative");
-    assert!(clean.findings.is_empty());
+    assert_eq!(clean.findings.len(), 0);
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn r03_java_list_length_positive_and_negative() {
         format: OutputFormat::Json,
     })
     .expect("r03 negative");
-    assert!(clean.findings.is_empty());
+    assert_eq!(clean.findings.len(), 0);
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn r04_pub_crate_used_from_outside_positive_and_negative() {
         format: OutputFormat::Json,
     })
     .expect("r04 negative");
-    assert!(clean.findings.is_empty());
+    assert_eq!(clean.findings.len(), 0);
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn r05_deprecated_symbol_positive_and_negative() {
         format: OutputFormat::Json,
     })
     .expect("r05 negative");
-    assert!(clean.findings.is_empty());
+    assert_eq!(clean.findings.len(), 0);
 }
 
 #[test]
@@ -342,7 +342,7 @@ fn r07_without_deps_emits_unresolved_and_exits_zero() {
         format: OutputFormat::Json,
     })
     .expect("r07 negative with deps");
-    assert!(resolved.findings.is_empty());
+    assert_eq!(resolved.findings.len(), 0);
 }
 
 #[test]
@@ -374,7 +374,7 @@ fn cli_byte_identical_across_two_runs_and_exit_codes() {
         assert_eq!(code1, 1);
         assert_eq!(code2, 1);
         assert_eq!(out1, out2, "output must be byte-identical for format {fmt}");
-        assert!(err1.is_empty());
+        assert_eq!(err1.len(), 0);
     }
 
     // Index subcommand round-trip
@@ -411,7 +411,7 @@ fn cli_byte_identical_across_two_runs_and_exit_codes() {
     let mut b_out = Vec::new();
     let mut b_err = Vec::new();
     assert_eq!(run_cli(&bad_args, &mut b_out, &mut b_err), 2);
-    assert!(!b_err.is_empty());
+    assert_ne!(b_err.len(), 0);
 
     // Help command -> exit code 0
     let help_args = vec!["--help".to_string()];

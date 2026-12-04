@@ -1,5 +1,6 @@
 //! Command-line parser and deterministic JSON / Markdown formatters.
 
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -212,11 +213,12 @@ pub fn format_report_json(report: &CheckReport) -> String {
 pub fn format_report_markdown(report: &CheckReport) -> String {
     let mut out = String::new();
     out.push_str("# API Hallucination Check Report\n\n");
-    out.push_str(&format!(
+    let _ = write!(
+        out,
         "- Verified OK references: {}\n- Total findings: {}\n\n",
         report.ok_count,
         report.findings.len()
-    ));
+    );
     if report.findings.is_empty() {
         out.push_str("No findings.\n");
         return out;
@@ -225,8 +227,9 @@ pub fn format_report_markdown(report: &CheckReport) -> String {
     out.push_str("| --- | --- | --- | --- | --- | --- | --- | --- |\n");
     for f in &report.findings {
         let suggestion = f.suggestion.as_deref().unwrap_or("-");
-        out.push_str(&format!(
-            "| `{}` | {} | `{}` | {} | {} | `{}` | {} | {} |\n",
+        let _ = writeln!(
+            out,
+            "| `{}` | {} | `{}` | {} | {} | `{}` | {} | {} |",
             f.file,
             f.line,
             f.rule.as_str(),
@@ -235,7 +238,7 @@ pub fn format_report_markdown(report: &CheckReport) -> String {
             f.symbol,
             f.message,
             suggestion
-        ));
+        );
     }
     out
 }

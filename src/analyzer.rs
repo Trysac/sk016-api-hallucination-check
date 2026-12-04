@@ -131,6 +131,11 @@ fn verify_file(
     }
 }
 
+/// A Java import matches a declared name when it equals it, extends it, or has it as a whole segment.
+fn java_import_matches(pkg: &str, dep: &str) -> bool {
+    pkg == dep || pkg.starts_with(&format!("{dep}.")) || pkg.split('.').any(|seg| seg == dep)
+}
+
 fn check_imports(
     content: &str,
     file: &str,
@@ -170,25 +175,25 @@ fn check_imports(
                 }
             }
             Language::Go => {
-                if trimmed.starts_with("import ") || trimmed.starts_with('"') {
-                    if let Some(pkg) = extract_quoted(trimmed) {
-                        let is_external = pkg.contains('.');
-                        if is_external
-                            && manifests.has_go_mod
-                            && !manifests.go_packages.iter().any(|m| pkg.starts_with(m))
-                        {
-                            findings.push(Finding {
-                                file: file.to_string(),
-                                line: line_no,
-                                rule: RuleId::R06UndeclaredDependency,
-                                severity: RuleId::R06UndeclaredDependency.severity(),
-                                status: ReferenceStatus::Error,
-                                symbol: pkg.to_string(),
-                                message: format!("import `{pkg}` is not declared in go.mod"),
-                                suggestion: Some(format!("add `require {pkg}` to go.mod")),
-                                distance: None,
-                            });
-                        }
+                if (trimmed.starts_with("import ") || trimmed.starts_with('"'))
+                    && let Some(pkg) = extract_quoted(trimmed)
+                {
+                    let is_external = pkg.contains('.');
+                    if is_external
+                        && manifests.has_go_mod
+                        && !manifests.go_packages.iter().any(|m| pkg.starts_with(m))
+                    {
+                        findings.push(Finding {
+                            file: file.to_string(),
+                            line: line_no,
+                            rule: RuleId::R06UndeclaredDependency,
+                            severity: RuleId::R06UndeclaredDependency.severity(),
+                            status: ReferenceStatus::Error,
+                            symbol: pkg.to_string(),
+                            message: format!("import `{pkg}` is not declared in go.mod"),
+                            suggestion: Some(format!("add `require {pkg}` to go.mod")),
+                            distance: None,
+                        });
                     }
                 }
             }
@@ -201,7 +206,7 @@ fn check_imports(
                         && !manifests
                             .java_packages
                             .iter()
-                            .any(|dep| pkg.contains(dep.as_str()))
+                            .any(|dep| java_import_matches(pkg, dep))
                     {
                         findings.push(Finding {
                             file: file.to_string(),
@@ -357,21 +362,21 @@ fn extract_line_calls(
     while i < bytes.len() {
         if bytes[i] == b'(' && i > 0 {
             let before = &line[..i];
-            if let Some((raw_ns, sep, name)) = parse_qualified_callee(before, lang) {
-                if !is_keyword(&name) && !is_keyword(&raw_ns) {
-                    if let Some((arity, next_pos)) = parse_call_args(&line[i + 1..]) {
-                        let resolved_ns = var_types.get(&raw_ns).cloned().unwrap_or(raw_ns);
-                        sites.push(CallSite {
-                            line: line_no,
-                            namespace: resolved_ns,
-                            separator: sep,
-                            name,
-                            arity,
-                        });
-                        i += 1 + next_pos;
-                        continue;
-                    }
-                }
+            if let Some((raw_ns, sep, name)) = parse_qualified_callee(before, lang)
+                && !is_keyword(&name)
+                && !is_keyword(&raw_ns)
+                && let Some((arity, next_pos)) = parse_call_args(&line[i + 1..])
+            {
+                let resolved_ns = var_types.get(&raw_ns).cloned().unwrap_or(raw_ns);
+                sites.push(CallSite {
+                    line: line_no,
+                    namespace: resolved_ns,
+                    separator: sep,
+                    name,
+                    arity,
+                });
+                i += 1 + next_pos;
+                continue;
             }
         }
         i += 1;
@@ -463,6 +468,86 @@ fn is_keyword(word: &str) -> bool {
     )
 }
 
+fn verify_known_symbol(
+    call: &CallSite,
+    file: &str,
+    defs: &[SymbolDef],
+    full_symbol: String,
+    findings: &mut Vec<Finding>,
+    ok_count: &mut usize,
+) {
+    let chosen = &defs[0];
+
+    // Rule R04: private or crate-scoped symbol accessed from outside its defining file/crate
+    if (chosen.visibility == Visibility::Private
+        || (chosen.visibility == Visibility::CrateOrPackage && chosen.from_deps))
+        && chosen.file != file
+    {
+        findings.push(Finding {
+            file: file.to_string(),
+            line: call.line,
+            rule: RuleId::R04PrivateSymbol,
+            severity: RuleId::R04PrivateSymbol.severity(),
+            status: ReferenceStatus::Error,
+            symbol: full_symbol,
+            message: format!(
+                "symbol `{}` has {} visibility in `{}` and cannot be called from outside",
+                call.name,
+                chosen.visibility.as_str(),
+                chosen.file
+            ),
+            suggestion: Some(format!(
+                "use a public API of `{}` or export `{}`",
+                call.namespace, call.name
+            )),
+            distance: None,
+        });
+        return;
+    }
+
+    // Rule R02: argument count mismatch
+    if !defs.iter().any(|d| d.arity == call.arity) {
+        findings.push(Finding {
+            file: file.to_string(),
+            line: call.line,
+            rule: RuleId::R02ArgCountMismatch,
+            severity: RuleId::R02ArgCountMismatch.severity(),
+            status: ReferenceStatus::Error,
+            symbol: full_symbol.clone(),
+            message: format!(
+                "call to `{full_symbol}` passes {} argument(s), but signature expects {}",
+                call.arity, chosen.arity
+            ),
+            suggestion: Some(format!(
+                "pass {} argument(s) to `{full_symbol}`",
+                chosen.arity
+            )),
+            distance: None,
+        });
+        return;
+    }
+
+    // Rule R05: deprecated symbol
+    if defs.iter().any(|d| d.deprecated) {
+        findings.push(Finding {
+            file: file.to_string(),
+            line: call.line,
+            rule: RuleId::R05DeprecatedSymbol,
+            severity: RuleId::R05DeprecatedSymbol.severity(),
+            status: ReferenceStatus::Ok,
+            symbol: full_symbol.clone(),
+            message: format!("symbol `{full_symbol}` is marked deprecated"),
+            suggestion: Some(format!(
+                "replace `{full_symbol}` with its non-deprecated alternative"
+            )),
+            distance: None,
+        });
+        return;
+    }
+
+    *ok_count += 1;
+}
+
 fn verify_call_site(
     call: &CallSite,
     file: &str,
@@ -475,76 +560,7 @@ fn verify_call_site(
     let key = (call.namespace.clone(), call.name.clone());
 
     if let Some(defs) = index.symbols.get(&key) {
-        let chosen = &defs[0];
-
-        // Rule R04: private or crate-scoped symbol accessed from outside its defining file/crate
-        if (chosen.visibility == Visibility::Private
-            || (chosen.visibility == Visibility::CrateOrPackage && chosen.from_deps))
-            && chosen.file != file
-        {
-            findings.push(Finding {
-                file: file.to_string(),
-                line: call.line,
-                rule: RuleId::R04PrivateSymbol,
-                severity: RuleId::R04PrivateSymbol.severity(),
-                status: ReferenceStatus::Error,
-                symbol: full_symbol,
-                message: format!(
-                    "symbol `{}` has {} visibility in `{}` and cannot be called from outside",
-                    call.name,
-                    chosen.visibility.as_str(),
-                    chosen.file
-                ),
-                suggestion: Some(format!(
-                    "use a public API of `{}` or export `{}`",
-                    call.namespace, call.name
-                )),
-                distance: None,
-            });
-            return;
-        }
-
-        // Rule R02: argument count mismatch
-        if !defs.iter().any(|d| d.arity == call.arity) {
-            findings.push(Finding {
-                file: file.to_string(),
-                line: call.line,
-                rule: RuleId::R02ArgCountMismatch,
-                severity: RuleId::R02ArgCountMismatch.severity(),
-                status: ReferenceStatus::Error,
-                symbol: full_symbol.clone(),
-                message: format!(
-                    "call to `{full_symbol}` passes {} argument(s), but signature expects {}",
-                    call.arity, chosen.arity
-                ),
-                suggestion: Some(format!(
-                    "pass {} argument(s) to `{full_symbol}`",
-                    chosen.arity
-                )),
-                distance: None,
-            });
-            return;
-        }
-
-        // Rule R05: deprecated symbol
-        if defs.iter().any(|d| d.deprecated) {
-            findings.push(Finding {
-                file: file.to_string(),
-                line: call.line,
-                rule: RuleId::R05DeprecatedSymbol,
-                severity: RuleId::R05DeprecatedSymbol.severity(),
-                status: ReferenceStatus::Ok,
-                symbol: full_symbol.clone(),
-                message: format!("symbol `{full_symbol}` is marked deprecated"),
-                suggestion: Some(format!(
-                    "replace `{full_symbol}` with its non-deprecated alternative"
-                )),
-                distance: None,
-            });
-            return;
-        }
-
-        *ok_count += 1;
+        verify_known_symbol(call, file, defs, full_symbol, findings, ok_count);
         return;
     }
 
@@ -647,7 +663,7 @@ fn find_method_on_other_type(
     index: &SymbolIndex,
 ) -> Option<(String, Option<(String, usize)>)> {
     let mut other_ns: Option<String> = None;
-    for ((ns, name), _defs) in &index.symbols {
+    for (ns, name) in index.symbols.keys() {
         if name == &call.name && ns != &call.namespace {
             other_ns = Some(ns.clone());
             break;

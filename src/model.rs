@@ -384,9 +384,19 @@ pub enum Error {
     /// Command-line usage or validation error (exit code `2`).
     Usage(String),
     /// Input file exceeds [`MAX_FILE_BYTES`].
-    InputTooLarge { path: String, limit: usize },
+    InputTooLarge {
+        /// Path of the offending file.
+        path: String,
+        /// Maximum accepted size in bytes.
+        limit: usize,
+    },
     /// Directory tree exceeds [`MAX_DIR_DEPTH`].
-    DepthLimitExceeded { path: String, limit: usize },
+    DepthLimitExceeded {
+        /// Path of the directory that is too deep.
+        path: String,
+        /// Maximum accepted depth.
+        limit: usize,
+    },
     /// Filesystem I/O failure.
     Io(String),
 }

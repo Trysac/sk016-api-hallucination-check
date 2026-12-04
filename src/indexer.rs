@@ -402,8 +402,8 @@ fn parse_go_func(
     let rest = rest.trim();
     let (namespace, after_recv) = if let Some(after_paren) = rest.strip_prefix('(') {
         if let Some(close_idx) = after_paren.find(')') {
-            let recv_Inside = after_paren[..close_idx].trim();
-            let recv_type = recv_Inside
+            let recv_inside = after_paren[..close_idx].trim();
+            let recv_type = recv_inside
                 .split_whitespace()
                 .last()
                 .unwrap_or("")
