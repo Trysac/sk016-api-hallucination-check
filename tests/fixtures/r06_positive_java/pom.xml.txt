@@ -1,0 +1,8 @@
+<project>
+  <dependencies>
+    <dependency>
+      <groupId>com.example</groupId>
+      <artifactId>declared</artifactId>
+    </dependency>
+  </dependencies>
+</project>

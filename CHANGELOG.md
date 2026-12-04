@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Added `api-hallucination-check` (`apicheck`) offline CLI, Rust library, Lite skill, and Pro skill pack implementing rules `SK016-R01` through `SK016-R07` for Go, Rust, and Java.
 - Initial project structure from the factory utility template.

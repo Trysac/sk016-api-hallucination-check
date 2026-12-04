@@ -1,0 +1,5 @@
+module example.com/demo
+
+go 1.22
+
+require example.com/declared v1.0.0

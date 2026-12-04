@@ -2,35 +2,15 @@
 #![doc = include_str!("../README.md")]
 #![warn(missing_docs)]
 
-use std::fmt;
+pub mod analyzer;
+pub mod cli;
+pub mod indexer;
+pub mod model;
 
-/// Why an input was rejected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Error {
-    /// The input is empty or holds only whitespace.
-    Blank,
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Blank => f.write_str("input is blank"),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
-
-/// Trims surrounding whitespace and lower-cases the text.
-///
-/// # Errors
-///
-/// Returns [`Error::Blank`] when nothing is left after trimming, instead of an empty string.
-pub fn normalize(input: &str) -> Result<String, Error> {
-    let trimmed = input.trim();
-    if trimmed.is_empty() {
-        return Err(Error::Blank);
-    }
-    Ok(trimmed.to_lowercase())
-}
+pub use analyzer::{analyze_paths, levenshtein};
+pub use cli::run_cli;
+pub use indexer::{build_index, load_index, save_index};
+pub use model::{
+    CheckConfig, CheckReport, DeclaredDeps, Error, Finding, Language, OutputFormat,
+    ReferenceStatus, RuleId, Severity, SymbolDef, SymbolIndex, Visibility,
+};
