@@ -1,6 +1,8 @@
 ---
 name: api-hallucination-check
 description: "Verify that APIs used in changed Go, Rust or Java code exist with the same signature in the project and its local dependency sources, offline. Use before trusting generated calls to libraries."
+metadata:
+  version: "1.0.0"
 ---
 
 # API Hallucination Check (Lite)
@@ -13,6 +15,14 @@ Use this skill to verify that functions, methods, and imports introduced in Go, 
 - The compiler reports an unresolved method, function, or crate/package import.
 - Before calling an unfamiliar library or newly added dependency.
 - Immediately after generating Go, Rust, or Java code that calls external packages.
+
+## When NOT to use
+
+- Checking whether a package or module exists in a registry: use hallucinated-dependency-check.
+- Languages other than Go, Rust and Java: the symbol search does not cover them.
+- Dependencies whose sources are not on disk: the check is offline and needs local dependency sources (vendor, module cache or extracted jars).
+- Behavioural correctness of a call that does exist: a matching signature does not mean correct use; write tests for that.
+- Version upgrade reviews where many signatures changed: use the migration skill for the stack, such as spring-boot-2to3-migration.
 
 ## Agent Verification Flow
 
